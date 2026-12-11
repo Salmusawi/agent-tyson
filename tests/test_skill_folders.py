@@ -20,6 +20,17 @@ class SkillFolders(unittest.TestCase):
             os.remove(os.path.join(root, "skills/finance/tax/SKILL.md"))
             self.assertEqual(len(check.check(root)), 1)
 
+    def test_installed_skill_needs_a_topic_copy(self):
+        with tempfile.TemporaryDirectory() as root:
+            def add(path):
+                os.makedirs(os.path.join(root, path))
+                open(os.path.join(root, path, "SKILL.md"), "w").close()
+            add(".claude/skills/i-have-adhd")
+            add(".claude/skills/budget")
+            self.assertEqual(len(check.check(root)), 1)
+            add("skills/finance/budget")
+            self.assertEqual(check.check(root), [])
+
 
 if __name__ == "__main__":
     unittest.main()

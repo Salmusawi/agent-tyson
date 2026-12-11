@@ -14,6 +14,7 @@ REACHABLE_DIRS = ("playbooks", "setup", "memory")
 SKIP_NAMES = (".git", ".hive")
 SKIP_PATHS = (".claude/skills", ".claude/worktrees", ".agents", "skills")
 TEMPLATE_DIR = "playbooks/_template/"
+CORE_SKILLS = ("i-have-adhd", "humanize-writing")
 BULLET = re.compile(r"^\s*-\s+(\S+)\s*$")
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
 
@@ -66,11 +67,25 @@ def resolve(root, pointer):
     return os.path.join(root, pointer)
 
 
+def uncopied_skills(root):
+    """Skills installed in .claude/skills with no copy in a topic folder."""
+    installed = os.path.join(root, ".claude", "skills")
+    topics = os.path.join(root, "skills")
+    names = sorted(os.listdir(installed)) if os.path.isdir(installed) else []
+    folders = os.listdir(topics) if os.path.isdir(topics) else []
+    for name in names:
+        if name in CORE_SKILLS or not os.path.isfile(os.path.join(installed, name, "SKILL.md")):
+            continue
+        if not any(os.path.isfile(os.path.join(topics, t, name, "SKILL.md")) for t in folders):
+            yield ".claude/skills/%s: no copy in skills/<topic>/ (see setup/add-skill.md)" % name
+
+
 def check(root):
     """Return a sorted list of `path: problem` strings."""
     root = os.path.abspath(root)
     problems = []
     links = {}
+    problems.extend(uncopied_skills(root))
     files = markdown_files(root)
     for rel in files:
         with open(os.path.join(root, rel), encoding="utf-8-sig", errors="replace") as handle:
