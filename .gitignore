@@ -1,4 +1,5 @@
 .hive/
+.cache/
 .claude/settings.local.json
 .claude/worktrees/
 .codex/config.toml

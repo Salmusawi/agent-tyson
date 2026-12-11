@@ -21,6 +21,11 @@
           {
             "type": "command",
             "command": "echo 'Before answering, read playbooks/INDEX.md (once per chat) and open every matching playbook. Save without being asked: tasks, deadlines, decisions with reasons, stopping points, mistakes, useful explanations. Never secrets.'"
+          },
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/tools/load_identity.py\" || true",
+            "timeout": 20
           }
         ]
       }
@@ -32,6 +37,17 @@
             "type": "command",
             "command": "python3 \"$CLAUDE_PROJECT_DIR/tools/after_reply.py\" || true",
             "timeout": 180
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/tools/load_identity.py\" || true",
+            "timeout": 20
           }
         ]
       }

@@ -14,6 +14,7 @@ REACHABLE_DIRS = ("playbooks", "setup", "memory")
 SKIP_NAMES = (".git", ".hive")
 SKIP_PATHS = (".claude/skills", ".claude/worktrees", ".agents", "skills")
 TEMPLATE_DIR = "playbooks/_template/"
+MAX_PLAYBOOK_CHARS = 4000  # Two must fit in one hook message.
 CORE_SKILLS = ("i-have-adhd", "humanize-writing")
 BULLET = re.compile(r"^\s*-\s+(\S+)\s*$")
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
@@ -80,12 +81,31 @@ def uncopied_skills(root):
             yield ".claude/skills/%s: no copy in skills/<topic>/ (see setup/add-skill.md)" % name
 
 
+def playbook_problems(root):
+    """Every playbook needs an identity and trigger words."""
+    base = os.path.join(root, "playbooks")
+    for name in sorted(os.listdir(base)) if os.path.isdir(base) else []:
+        main_file = os.path.join(base, name, "PLAYBOOK.md")
+        if name == "_template" or not os.path.isfile(main_file):
+            continue
+        rel = "playbooks/%s/" % name
+        with open(main_file, encoding="utf-8-sig", errors="replace") as handle:
+            text = handle.read()
+        if "## Identity" not in text.splitlines():
+            yield rel + "PLAYBOOK.md: no `## Identity` section (see setup/write-identity.md)"
+        if len(text) > MAX_PLAYBOOK_CHARS:
+            yield rel + "PLAYBOOK.md: %d characters (limit %d)" % (len(text), MAX_PLAYBOOK_CHARS)
+        if not os.path.isfile(os.path.join(base, name, "triggers.txt")):
+            yield rel + "triggers.txt: missing"
+
+
 def check(root):
     """Return a sorted list of `path: problem` strings."""
     root = os.path.abspath(root)
     problems = []
     links = {}
     problems.extend(uncopied_skills(root))
+    problems.extend(playbook_problems(root))
     files = markdown_files(root)
     for rel in files:
         with open(os.path.join(root, rel), encoding="utf-8-sig", errors="replace") as handle:

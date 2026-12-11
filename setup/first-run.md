@@ -3,8 +3,8 @@
 Ask one group of questions, wait for the answer, then ask the next.
 
 1. What should I call you, and what do you do?
-2. Which topics do you want help with? Suggestions: learning, coding, finance,
-   career. Drop any you don't want, or add your own.
+2. Which topics do you want help with, and what do you need in each? Describe
+   them in your own words.
 3. How do you like answers and help? Should I teach you or do it for you?
 4. Is there anything to load in every chat?
 5. Where are your project folders?
@@ -13,9 +13,10 @@ Ask one group of questions, wait for the answer, then ask the next.
 
 1. Write the answers into `memory/profile.md`. Replace the status line with
    `Status: set up` and today's date.
-2. For each new topic, follow `setup/new-playbook.md`.
-3. For each unwanted topic, confirm, then delete its folder in `playbooks/` and
-   its entry in `playbooks/INDEX.md`.
+2. For each new topic, follow `setup/new-playbook.md`, which also writes its
+   identity.
+3. For each existing playbook the user doesn't want, confirm, then delete its
+   folder in `playbooks/` and its entry in `playbooks/INDEX.md`.
 4. For each thing to load in every chat, add its path (for a playbook, its
    `PLAYBOOK.md`) under `## Load every chat` in `AGENTS.md`.
 5. Run `python3 tools/set_project_folder.py <path>` for each project folder.

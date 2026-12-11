@@ -6,6 +6,11 @@
           {
             "type": "command",
             "command": "echo 'Before answering, read playbooks/INDEX.md (once per chat) and open every matching playbook. Save without being asked: tasks, deadlines, decisions with reasons, stopping points, mistakes, useful explanations. Never secrets.'"
+          },
+          {
+            "type": "command",
+            "command": "d=\"$PWD\"; while [ \"$d\" != / ] && [ ! -f \"$d/tools/load_identity.py\" ]; do d=$(dirname \"$d\"); done; if [ -f \"$d/tools/load_identity.py\" ]; then python3 \"$d/tools/load_identity.py\" || true; fi",
+            "timeout": 20
           }
         ]
       }
@@ -17,6 +22,17 @@
             "type": "command",
             "command": "d=\"$PWD\"; while [ \"$d\" != / ] && [ ! -f \"$d/tools/after_reply.py\" ]; do d=$(dirname \"$d\"); done; if [ -f \"$d/tools/after_reply.py\" ]; then python3 \"$d/tools/after_reply.py\" || true; fi",
             "timeout": 180
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "d=\"$PWD\"; while [ \"$d\" != / ] && [ ! -f \"$d/tools/load_identity.py\" ]; do d=$(dirname \"$d\"); done; if [ -f \"$d/tools/load_identity.py\" ]; then python3 \"$d/tools/load_identity.py\" || true; fi",
+            "timeout": 20
           }
         ]
       }

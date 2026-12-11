@@ -1,10 +1,7 @@
 # <name>
 
-What this is for: (fill in)
-
-## How to help
-
-- (fill in)
+## Identity
+(write it with setup/write-identity.md)
 
 ## What to remember
 
@@ -21,3 +18,7 @@ What this is for: (fill in)
 ## Load when making or revisiting a decision
 
 - playbooks/<name>/decisions.md
+
+## Load when revising the identity
+
+- playbooks/<name>/identity-sources.md

@@ -27,7 +27,9 @@ Codex users: run `/hooks` and approve the project hooks.
 - `.claude/`, `.codex/`, `.agents/`, `.githooks/`: skills, settings and hooks
 
 ## Add a playbook
-Ask in chat: "add a playbook for fitness".
+Say what you want, such as "add a budgeting playbook for my monthly salary".
+The agent researches its identity (system prompt) and puts it in `PLAYBOOK.md`. A hook adds it when your message has a word from `triggers.txt`,
+or starts with the playbook's name and a colon, such as `finance:`.
 Files find each other through pointers. A pointer is a path on its own bullet
 under a heading that starts with `## Load`, such as "load when" a topic comes up.
 Playbooks under `## Load every chat` in `AGENTS.md` are always read.
@@ -46,10 +48,7 @@ git push -u origin HEAD
 git config tyson.autopush true   # optional: push after replies
 ```
 
-## Check the files
-```sh
-python3 tools/check.py
-```
+Check the files with `python3 tools/check.py`.
 
 ## Credits and license
 - Idea: [almahdi/agent-ember](https://github.com/almahdi/agent-ember)

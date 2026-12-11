@@ -14,7 +14,7 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SAVED = ("memory", "playbooks", "skills", "setup", "AGENTS.md")
+SAVED = ("memory", "playbooks", "skills", "setup", "AGENTS.md", "IDENTITY.md")
 BUSY = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply")
 # The public template. Personal memory must never be pushed there.
 TEMPLATE = re.compile(
