@@ -6,3 +6,5 @@
   The idea of a separate identity file.
 
 The memory and safety lines come from this repository's own rules.
+
+The web pages were read as search summaries, not in full.
