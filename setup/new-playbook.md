@@ -18,4 +18,5 @@ Use this for requests like "add a playbook for fitness".
 4. Fill in `PLAYBOOK.md` with the answers. Add linked files as path bullets
    under a `Load when` heading.
 5. Add a `Load when` entry for its `PLAYBOOK.md` in `playbooks/INDEX.md`.
-6. Run `python3 tools/check.py` and fix what it reports.
+6. Create `skills/<name>/` for this topic's skills.
+7. Run `python3 tools/check.py` and fix what it reports.

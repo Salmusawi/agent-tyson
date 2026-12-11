@@ -21,13 +21,13 @@ Codex users: run `/hooks` and approve the project hooks.
 - `AGENTS.md`, `CLAUDE.md`: the entry instructions
 - `setup/`: the first-chat interview
 - `playbooks/`: one folder per topic
+- `skills/`: your added skills, one folder per topic, such as `skills/finance/`
 - `memory/`: what the assistant saves about you and your work
 - `tools/`, `tests/`: helper scripts and their tests
 - `.claude/`, `.codex/`, `.agents/`, `.githooks/`: skills, settings and hooks
 
 ## Add a playbook
 Ask in chat: "add a playbook for fitness".
-
 Files find each other through pointers. A pointer is a path on its own bullet
 under a heading that starts with `## Load`, such as "load when" a topic comes up.
 Playbooks under `## Load every chat` in `AGENTS.md` are always read.

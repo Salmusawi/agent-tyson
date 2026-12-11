@@ -1,0 +1,25 @@
+import os
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import check  # noqa: E402
+
+
+class SkillFolders(unittest.TestCase):
+    def test_added_skills_may_be_long_but_pointers_are_checked(self):
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "skills/finance/tax"))
+            with open(os.path.join(root, "skills/finance/tax/SKILL.md"), "w") as f:
+                f.write("line\n" * 200)
+            with open(os.path.join(root, "AGENTS.md"), "w") as f:
+                f.write("## Load when taxes\n- skills/finance/tax/SKILL.md\n")
+            self.assertEqual(check.check(root), [])
+            os.remove(os.path.join(root, "skills/finance/tax/SKILL.md"))
+            self.assertEqual(len(check.check(root)), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

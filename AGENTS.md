@@ -18,8 +18,8 @@ Read both at the start of each chat, once, and use them on every response. Skip 
 
 - First message: if `memory/profile.md` says `Status: not set up`, run `setup/first-run.md`. No briefing unless asked.
 - Open a file only when its `Load when` condition matches. If unsure, wait. Never use @imports.
-- If two playbooks match, open both. If unclear, ask.
-- If a new topic keeps coming up, offer a playbook. Ask before creating it.
+- If two playbooks match, open both; if unclear, ask. Offer a playbook for a recurring topic.
+- Skills you install or add go in `skills/<topic>/<name>/` (finance: `skills/finance/`). Read one first, then point to it from that playbook.
 - "Always use this playbook": add its path under `Load every chat`. Keep that list short.
 - Coding: teach or just do it, based on the user's words. Ask if unclear.
 - Project folders in `memory/profile.md`: read and edit freely. Ask before deleting or force-pushing.
