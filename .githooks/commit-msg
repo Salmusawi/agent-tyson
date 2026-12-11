@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Remove AI attribution lines. If tyson.owner is set, require that name."""
+import re
+import subprocess
+import sys
+
+LINE = re.compile("^(\U0001F916\\s*)?(co-authored-by|generated[ -]with)", re.I)
+AI = re.compile("claude|codex|copilot|anthropic|openai", re.I)
+
+
+def git(*args):
+    done = subprocess.run(["git"] + list(args), stdout=subprocess.PIPE)
+    return done.stdout.decode("utf-8", "surrogateescape").strip()
+
+
+def main(path):
+    with open(path, "rb") as handle:
+        text = handle.read().decode("utf-8", "surrogateescape")
+    lines = text.splitlines(True)
+    kept = [line for line in lines if not (LINE.match(line) and AI.search(line))]
+    if kept != lines:
+        with open(path, "wb") as handle:
+            handle.write(("".join(kept).rstrip() + "\n").encode("utf-8", "surrogateescape"))
+
+    owner = git("config", "tyson.owner")
+    if owner:
+        for role, variable in (("author", "GIT_AUTHOR_IDENT"),
+                               ("committer", "GIT_COMMITTER_IDENT")):
+            name = git("var", variable).rsplit(" <", 1)[0]
+            if name != owner:
+                sys.stderr.write(
+                    'Commit rejected: the %s is "%s", but git config tyson.owner is "%s".\n'
+                    % (role, name, owner))
+                return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1]))
