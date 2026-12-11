@@ -75,7 +75,8 @@ class CheckTest(unittest.TestCase):
 
     def test_skipped_places(self):
         long = "x\n" * 99
-        for name in (".git/x.md", ".hive/x.md", ".claude/skills/s/SKILL.md", ".agents/x.md"):
+        for name in (".git/x.md", ".hive/x.md", ".claude/skills/s/SKILL.md", ".agents/x.md",
+                     "skills/t/s/SKILL.md"):
             self.add(name, long)
         outside = temp_dir(self)
         write(outside, "long.md", long)
