@@ -4,8 +4,30 @@ import re
 import subprocess
 import sys
 
-LINE = re.compile("^(\U0001F916\\s*)?(co-authored-by|generated[ -]with)", re.I)
-AI = re.compile("claude|codex|copilot|anthropic|openai", re.I)
+# Indented, bold and robot-prefixed forms count too.
+LINE = re.compile("^\\s*(?:\U0001F916\\s*)?[*_]{0,2}"
+                  "(co-authored-by|generated[ -](?:with|by)|assisted[ -]by)", re.I)
+AI = re.compile(r"(?<![a-z])(codex|copilot|anthropic|openai|chatgpt|gemini|cursor(agent)?)(?![a-z])",
+                re.I)
+MODEL = r"(?:opus|sonnet|haiku|fable|mythos|code|instant|ai|\d)"
+# "Claude" is also a human first name, so the whole co-author name must be the tool.
+CLAUDE_NAME = re.compile(r"claude(\[bot\])?|claude[ (-]*%s\b.*" % MODEL, re.I)
+# In free text, "Claude" followed by a capitalised non-model word is a person.
+CLAUDE_TEXT = re.compile(
+    r"(?<![a-z])claude(?![a-z])(?! +(?!%s\b)(?-i:[A-Z]))" % MODEL, re.I)
+
+
+def is_ai_line(line):
+    found = LINE.match(line)
+    if not found:
+        return False
+    rest = line[found.end():]
+    if AI.search(rest):
+        return True
+    if found.group(1).lower() == "co-authored-by":
+        name = rest.split("<")[0].strip(" \t\r\n:*_")
+        return bool(CLAUDE_NAME.fullmatch(name))
+    return bool(CLAUDE_TEXT.search(rest))
 
 
 def git(*args):
@@ -17,7 +39,7 @@ def main(path):
     with open(path, "rb") as handle:
         text = handle.read().decode("utf-8", "surrogateescape")
     lines = text.splitlines(True)
-    kept = [line for line in lines if not (LINE.match(line) and AI.search(line))]
+    kept = [line for line in lines if not is_ai_line(line)]
     if kept != lines:
         with open(path, "wb") as handle:
             handle.write(("".join(kept).rstrip() + "\n").encode("utf-8", "surrogateescape"))

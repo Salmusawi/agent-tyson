@@ -1,5 +1,6 @@
 .hive/
 .claude/settings.local.json
+.claude/worktrees/
 .codex/config.toml
 __pycache__/
 .DS_Store

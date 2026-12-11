@@ -8,6 +8,6 @@ Status: not set up
 
 ## How to answer and help
 
-## Load every chat
+## Wanted in every chat
 
 ## Project folders

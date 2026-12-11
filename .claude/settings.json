@@ -20,7 +20,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "echo 'Save without being asked: tasks, deadlines, decisions with reasons, stopping points, mistakes, useful explanations. Never secrets.'"
+            "command": "echo 'Before answering, read playbooks/INDEX.md (once per chat) and open every matching playbook. Save without being asked: tasks, deadlines, decisions with reasons, stopping points, mistakes, useful explanations. Never secrets.'"
           }
         ]
       }

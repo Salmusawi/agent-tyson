@@ -14,7 +14,8 @@ claude   # or: codex
 ```
 
 In your first chat, the assistant interviews you and saves your profile.  
-Codex users: run `/hooks` and approve the project hooks.
+Codex users: run `/hooks` and approve the project hooks.  
+`CLAUDE.md` is a symlink, so you need symlink support (Windows is untested). Inside Codex, setup steps that write to `.git` or `.codex` may ask for approval.
 
 ## Folder layout
 - `AGENTS.md`, `CLAUDE.md`: the entry instructions

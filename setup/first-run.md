@@ -16,8 +16,8 @@ Ask one group of questions, wait for the answer, then ask the next.
 2. For each new topic, follow `setup/new-playbook.md`.
 3. For each unwanted topic, confirm, then delete its folder in `playbooks/` and
    its entry in `playbooks/INDEX.md`.
-4. For each "load every chat" playbook, add its `PLAYBOOK.md` path under
-   `Load every chat` in `AGENTS.md`.
+4. For each thing to load in every chat, add its path (for a playbook, its
+   `PLAYBOOK.md`) under `## Load every chat` in `AGENTS.md`.
 5. Run `python3 tools/set_project_folder.py <path>` for each project folder.
 6. Run `git config core.hooksPath .githooks`.
 7. Run `python3 tools/check.py` and fix what it reports.

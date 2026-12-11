@@ -9,12 +9,17 @@ Always exits 0. Output, if any, is one JSON object.
 """
 import json
 import os
+import re
 import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SAVED = ("memory", "playbooks", "setup", "AGENTS.md")
 BUSY = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply")
+# The public template. Personal memory must never be pushed there.
+TEMPLATE = re.compile(
+    r"(^|[/@.])github\.com(:\d*)?[:/]+salmusawi/agent-tyson(\.git)?/*$", re.I)
+MARKER = re.compile(r"^\+(<{7}|>{7})( |\r?$)", re.M)
 
 
 def git(*args, timeout=30, quiet=False):
@@ -34,7 +39,7 @@ def git(*args, timeout=30, quiet=False):
 
 
 def autosave_enabled():
-    if git("config", "--bool", "tyson.autopush")[1] != "true":
+    if git("config", "--local", "--bool", "tyson.autopush")[1] != "true":
         return False
     hooks = git("config", "--path", "core.hooksPath")[1]
     top = git("rev-parse", "--show-toplevel")[1]
@@ -52,16 +57,29 @@ def save():
         path = git("rev-parse", "--git-path", name)[1]
         if os.path.exists(os.path.join(ROOT, path)):
             return None
+    if git("ls-files", "-u")[1]:
+        return "Autosave: skipped because of unresolved merge conflicts."
     changed = [p for p in SAVED if git("status", "--porcelain", "--", p)[1]]
     if changed:
-        if not (git("add", "-A", "--", *changed)[0]
-                and git("commit", "-m", "Save memory and playbook changes", "--", *changed)[0]):
+        if not git("add", "-A", "--", *changed)[0]:
+            return "Autosave: git add failed. Changes are still on disk."
+        diff = git("diff", "--cached", "--no-color", "--no-ext-diff",
+                   "--no-textconv", "--", *changed)[1]
+        if MARKER.search(diff):
+            git("reset", "-q", "--", *changed)
+            return "Autosave: skipped because of conflict markers. Changes are still on disk."
+        if not (git("commit", "-m", "Save memory and playbook changes", "--", *changed)[0]):
             return "Autosave: git commit failed. Changes are still on disk."
-    ok, ahead = git("rev-list", "--count", "@{upstream}..HEAD")
+    branch = git("symbolic-ref", "--short", "HEAD")[1]
+    ok, ahead = git("rev-list", "--count", "refs/remotes/origin/%s..HEAD" % branch)
     if ok and ahead == "0":
         return None
-    if not git("push", timeout=45, quiet=True)[0]:
-        return "Autosave: git push failed. Run `git push` to see why."
+    urls = git("remote", "get-url", "--push", "--all", "origin")[1]
+    if any(TEMPLATE.search(url) for url in urls.splitlines()):
+        return ("Autosave: not pushed. origin is the public template. "
+                "Set origin to your own private repository.")
+    if not git("push", "origin", "HEAD", timeout=45, quiet=True)[0]:
+        return "Autosave: git push failed. Run `git push origin HEAD` to see why."
     return None
 
 

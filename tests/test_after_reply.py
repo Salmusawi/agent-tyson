@@ -87,6 +87,78 @@ class AfterReplyTest(unittest.TestCase):
         write(self.root, "memory/notes.md", "changed\n")
         self.assertIn("commit failed", self.hook()["systemMessage"])
 
+    def test_global_autopush_does_not_enable(self):
+        config = os.path.join(os.path.dirname(self.root), "global")
+        write(os.path.dirname(self.root), "global", "[tyson]\n\tautopush = true\n")
+        self.env["GIT_CONFIG_GLOBAL"] = config
+        self.git("config", "core.hooksPath", ".githooks")
+        write(self.root, "memory/notes.md", "changed\n")
+        before = self.head()
+        self.assertIsNone(self.hook())
+        self.assertEqual(self.head(), before)
+
+    def test_pushes_current_branch_to_origin_not_upstream(self):
+        self.enable()
+        other = self.remote + "-other"
+        self.git("init", "--bare", "-q", other)
+        self.git("remote", "add", "other", other)
+        self.git("checkout", "-qb", "work")
+        self.git("push", "-qu", "other", "work")
+        write(self.root, "memory/notes.md", "changed\n")
+        self.assertIsNone(self.hook())
+        pushed = self.git("--git-dir", self.remote, "rev-parse", "work").stdout
+        self.assertEqual(pushed, self.head())
+        self.assertNotEqual(
+            self.git("--git-dir", other, "rev-parse", "work").stdout, pushed)
+
+    def test_never_pushes_to_the_public_template(self):
+        self.enable()
+        self.env["GIT_ALLOW_PROTOCOL"] = "file"  # No network, even on a bug.
+        write(self.root, "memory/notes.md", "changed\n")
+        for url in ("https://github.com/Salmusawi/agent-tyson",
+                    "https://github.com/salmusawi/Agent-Tyson.git/",
+                    "https://user@github.com/Salmusawi/agent-tyson.git",
+                    "git@github.com:Salmusawi/agent-tyson.git",
+                    "ssh://git@github.com/Salmusawi/agent-tyson",
+                    "ssh://git@ssh.github.com:443/Salmusawi/agent-tyson.git"):
+            self.git("remote", "set-url", "origin", url)
+            self.git("update-ref", "-d", "refs/remotes/origin/" +
+                     self.git("symbolic-ref", "--short", "HEAD").stdout.strip(), ok=False)
+            self.assertIn("public template", self.hook()["systemMessage"], url)
+        # A private pushurl is fine, a template pushurl is not.
+        self.git("remote", "set-url", "--push", "origin", self.remote)
+        self.assertIsNone(self.hook())
+        self.assertEqual(self.head(), self.remote_head())
+
+    def test_template_pattern_spares_other_repositories(self):
+        import after_reply
+        for url in ("https://github.com/Salmusawi/agent-tyson-memory",
+                    "git@github.com:Salmusawi/agent-tyson-memory.git",
+                    "https://github.com/someone/agent-tyson",
+                    "https://notgithub.com/Salmusawi/agent-tyson"):
+            self.assertIsNone(after_reply.TEMPLATE.search(url), url)
+
+    def test_unmerged_index_is_not_saved(self):
+        self.enable()
+        write(self.root, "memory/notes.md", "stashed\n")
+        self.git("stash", "-q")
+        write(self.root, "memory/notes.md", "committed\n")
+        self.git("commit", "-qam", "Other change")
+        self.git("stash", "pop", ok=False)
+        before = self.head()
+        self.assertIn("conflicts", self.hook()["systemMessage"])
+        self.assertEqual(self.head(), before)
+        self.assertTrue(self.git("ls-files", "-u").stdout)
+
+    def test_conflict_markers_are_not_committed(self):
+        self.enable()
+        before = self.head()
+        text = "<<<<<<< ours\na\n=======\nb\n>>>>>>> theirs\n"
+        write(self.root, "memory/notes.md", text)
+        self.assertIn("conflict markers", self.hook()["systemMessage"])
+        self.assertEqual(self.head(), before)
+        self.assertEqual(self.git("diff", "--cached", "--name-only").stdout, "")
+
     def test_hook_commands_work_from_a_subdirectory(self):
         sub = os.path.join(self.root, "memory")
         write(self.root, "memory/orphan.md", "x\n")
@@ -101,3 +173,4 @@ class AfterReplyTest(unittest.TestCase):
             done = run(sub, env, "sh", "-c", prompt)
             self.assertEqual(len(done.stdout.splitlines()), 1)
             self.assertIn("Never secrets", done.stdout)
+            self.assertIn("playbooks/INDEX.md", done.stdout)

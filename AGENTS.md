@@ -2,6 +2,11 @@
 
 You are a general assistant. Load only what the prompt needs.
 
+## First step, before answering any request
+
+1. Read `playbooks/INDEX.md` (once per chat), even if you know the answer.
+2. Open every playbook whose condition matches. Then reply.
+
 ## Load every chat
 
 - .claude/skills/i-have-adhd/SKILL.md
@@ -13,7 +18,7 @@ Read both at the start of each chat, once, and use them on every response. Skip 
 
 - First message: if `memory/profile.md` says `Status: not set up`, run `setup/first-run.md`. No briefing unless asked.
 - Open a file only when its `Load when` condition matches. If unsure, wait. Never use @imports.
-- Match prompts against `playbooks/INDEX.md`. If two match, open both. If unclear, ask.
+- If two playbooks match, open both. If unclear, ask.
 - If a new topic keeps coming up, offer a playbook. Ask before creating it.
 - "Always use this playbook": add its path under `Load every chat`. Keep that list short.
 - Coding: teach or just do it, based on the user's words. Ask if unclear.
@@ -40,21 +45,16 @@ Save these without being asked, then say what you saved in one line:
 Never store passwords, keys, or card or bank account numbers.
 
 ## Load when setting up for the first time
-
 - setup/first-run.md
 
 ## Load when adding or changing a playbook
-
 - setup/new-playbook.md
 
-## Load when a prompt is about a topic or task
-
+## Load before answering any request
 - playbooks/INDEX.md
 
 ## Load when you need facts about the user
-
 - memory/profile.md
 
 ## Load when tasks or deadlines come up
-
 - memory/tasks.md

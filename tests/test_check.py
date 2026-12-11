@@ -83,6 +83,27 @@ class CheckTest(unittest.TestCase):
         os.symlink(os.path.join(outside, "long.md"), os.path.join(self.root, "link.md"))
         self.assertEqual(self.problems(), [])
 
+    def test_worktrees_are_skipped(self):
+        self.add(".claude/worktrees/w/x.md", "x\n" * 99)
+        self.assertEqual(self.problems(), [])
+
+    def test_nested_fences(self):
+        for text in ("````\n```\n- no.md\n```\n````\n", "~~~\n```\n- no.md\n~~~\n",
+                     "```\n```py\n- no.md\n```\n", "```a```\n"):
+            self.add("playbooks/a.md", "## Load\n" + text)
+            self.assertEqual(self.problems(), [], text)
+        self.add("playbooks/a.md", "## Load\n```\nx\n````\n- no.md\n")
+        self.assertEqual(self.problems(), ["playbooks/a.md: broken pointer `no.md`"])
+
+    def test_profile_answers_are_not_pointers(self):
+        with open(os.path.join(REPO, "memory/profile.md"), encoding="utf-8") as handle:
+            lines = handle.read().splitlines()
+        text = "".join(line + "\n" + ("- coding\n" if line.startswith("## ") else "")
+                       for line in lines)
+        self.add("AGENTS.md", "## Load\n- playbooks/a.md\n- memory/profile.md\n")
+        self.add("memory/profile.md", text)
+        self.assertEqual(self.problems(), [])
+
     def test_exit_codes(self):
         script = os.path.join(REPO, "tools/check.py")
         env = isolated_env(self.root)

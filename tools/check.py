@@ -12,10 +12,10 @@ MAX_LINES = 60
 INDEX_FILES = ("AGENTS.md", "PLAYBOOK.md", "INDEX.md")
 REACHABLE_DIRS = ("playbooks", "setup", "memory")
 SKIP_NAMES = (".git", ".hive")
-SKIP_PATHS = (".claude/skills", ".agents")
+SKIP_PATHS = (".claude/skills", ".claude/worktrees", ".agents")
 TEMPLATE_DIR = "playbooks/_template/"
 BULLET = re.compile(r"^\s*-\s+(\S+)\s*$")
-FENCE = re.compile(r"^\s*(```|~~~)")
+FENCE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
 
 
 def markdown_files(root):
@@ -38,12 +38,16 @@ def markdown_files(root):
 def bullets(lines):
     """Yield (path, is_under_a_load_heading) for each bare bullet."""
     in_load = False
-    in_fence = False
+    fence = ""  # The marker that opened the current code block.
     for line in lines:
-        if FENCE.match(line):
-            in_fence = not in_fence
+        found = FENCE.match(line)
+        if fence:
+            # Same character, at least as long, and nothing after it.
+            if found and found.group(1).startswith(fence) and not found.group(2).strip():
+                fence = ""
             continue
-        if in_fence:
+        if found and not (found.group(1)[0] == "`" and "`" in found.group(2)):
+            fence = found.group(1)
             continue
         if line.startswith("# ") or line.startswith("## "):
             in_load = line.startswith("## Load")
