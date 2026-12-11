@@ -1,0 +1,25 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo 'Save without being asked: tasks, deadlines, decisions with reasons, stopping points, mistakes, useful explanations. Never secrets.'"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "d=\"$PWD\"; while [ \"$d\" != / ] && [ ! -f \"$d/tools/after_reply.py\" ]; do d=$(dirname \"$d\"); done; if [ -f \"$d/tools/after_reply.py\" ]; then python3 \"$d/tools/after_reply.py\" || true; fi",
+            "timeout": 180
+          }
+        ]
+      }
+    ]
+  }
+}

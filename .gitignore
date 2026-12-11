@@ -1,0 +1,6 @@
+.hive/
+.claude/settings.local.json
+.codex/config.toml
+__pycache__/
+.DS_Store
+.env*

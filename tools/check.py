@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""Check the Markdown knowledge folder. Usage: python3 tools/check.py [root]
+
+Prints one `path: problem` line per problem. Exits 1 if there are any.
+Symlinks are skipped.
+"""
+import os
+import re
+import sys
+
+MAX_LINES = 60
+INDEX_FILES = ("AGENTS.md", "PLAYBOOK.md", "INDEX.md")
+REACHABLE_DIRS = ("playbooks", "setup", "memory")
+SKIP_NAMES = (".git", ".hive")
+SKIP_PATHS = (".claude/skills", ".agents")
+TEMPLATE_DIR = "playbooks/_template/"
+BULLET = re.compile(r"^\s*-\s+(\S+)\s*$")
+FENCE = re.compile(r"^\s*(```|~~~)")
+
+
+def markdown_files(root):
+    found = []
+    for folder, dirs, files in os.walk(root):
+        rel = os.path.relpath(folder, root).replace(os.sep, "/")
+        prefix = "" if rel == "." else rel + "/"
+        dirs[:] = sorted(
+            d for d in dirs
+            if d not in SKIP_NAMES
+            and prefix + d not in SKIP_PATHS
+            and not os.path.islink(os.path.join(folder, d))
+        )
+        for name in sorted(files):
+            if name.endswith(".md") and not os.path.islink(os.path.join(folder, name)):
+                found.append(prefix + name)
+    return found
+
+
+def bullets(lines):
+    """Yield (path, is_under_a_load_heading) for each bare bullet."""
+    in_load = False
+    in_fence = False
+    for line in lines:
+        if FENCE.match(line):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        if line.startswith("# ") or line.startswith("## "):
+            in_load = line.startswith("## Load")
+            continue
+        match = BULLET.match(line)
+        if match:
+            yield match.group(1), in_load
+
+
+def resolve(root, pointer):
+    """Return the file a pointer names, or None if the form is not allowed."""
+    if pointer.startswith("~/"):
+        return os.path.expanduser(pointer)
+    if os.path.isabs(pointer):
+        return None
+    return os.path.join(root, pointer)
+
+
+def check(root):
+    """Return a sorted list of `path: problem` strings."""
+    root = os.path.abspath(root)
+    problems = []
+    links = {}
+    files = markdown_files(root)
+    for rel in files:
+        with open(os.path.join(root, rel), encoding="utf-8-sig", errors="replace") as handle:
+            lines = handle.read().splitlines()
+        if len(lines) > MAX_LINES:
+            problems.append("%s: %d lines (limit %d)" % (rel, len(lines), MAX_LINES))
+        if rel.startswith(TEMPLATE_DIR):
+            continue
+        is_index = os.path.basename(rel) in INDEX_FILES
+        links[rel] = []
+        for pointer, in_load in bullets(lines):
+            if not in_load:
+                if is_index and pointer.endswith(".md"):
+                    problems.append("%s: `- %s` is not under a `## Load` heading" % (rel, pointer))
+                continue
+            target = resolve(root, pointer)
+            if target is None or not os.path.exists(target):
+                problems.append("%s: broken pointer `%s`" % (rel, pointer))
+            elif not pointer.startswith("~/"):
+                links[rel].append(os.path.normpath(pointer).replace(os.sep, "/"))
+
+    reached = set()
+    queue = ["AGENTS.md"]
+    while queue:
+        rel = queue.pop()
+        if rel not in reached:
+            reached.add(rel)
+            queue.extend(links.get(rel, []))
+    for rel in files:
+        parts = rel.split("/")
+        if (parts[0] in REACHABLE_DIRS and rel not in reached
+                and not rel.startswith(TEMPLATE_DIR) and "archive" not in parts[:-1]):
+            problems.append("%s: not reachable from AGENTS.md" % rel)
+    return sorted(problems)
+
+
+def main(argv):
+    default = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    root = argv[1] if len(argv) > 1 else default
+    if not os.path.isdir(root):
+        print("%s: not a folder" % root)
+        return 1
+    problems = check(root)
+    for problem in problems:
+        print(problem)
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
