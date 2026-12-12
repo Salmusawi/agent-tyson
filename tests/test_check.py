@@ -65,6 +65,15 @@ class CheckTest(unittest.TestCase):
         self.add("memory/d.md", "x\n")
         self.assertEqual(self.problems(), [])
 
+    def test_nested_always_load_list_is_followed(self):
+        self.add("AGENTS.md", "## Load every chat\n- memory/always-load.md\n")
+        self.add("memory/always-load.md", "## Load every chat\n\n- playbooks/a.md\n")
+        self.assertEqual(self.problems(), [])
+        self.add("memory/always-load.md", "## Load every chat\n\n- gone.md\n")
+        self.assertEqual(self.problems(), [
+            "memory/always-load.md: broken pointer `gone.md`",
+            "playbooks/a.md: not reachable from AGENTS.md"])
+
     def test_template_and_archive_exemptions(self):
         self.add("playbooks/_template/PLAYBOOK.md", "## Load\n- playbooks/<name>/x.md\n")
         self.add("memory/archive/old.md", "x\n")

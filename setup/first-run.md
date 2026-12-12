@@ -18,7 +18,7 @@ Ask one group of questions, wait for the answer, then ask the next.
 3. For each existing playbook the user doesn't want, confirm, then delete its
    folder in `playbooks/` and its entry in `playbooks/INDEX.md`.
 4. For each thing to load in every chat, add its path (for a playbook, its
-   `PLAYBOOK.md`) under `## Load every chat` in `AGENTS.md`.
+   `PLAYBOOK.md`) under `## Load every chat` in `memory/always-load.md`.
 5. Run `python3 tools/set_project_folder.py <path>` for each project folder.
 6. Run `git config core.hooksPath .githooks`.
 7. Run `python3 tools/check.py` and fix what it reports.

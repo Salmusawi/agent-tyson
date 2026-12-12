@@ -32,7 +32,7 @@ The agent researches its identity (system prompt) and puts it in `PLAYBOOK.md`. 
 or starts with the playbook's name and a colon, such as `finance:`.
 Files find each other through pointers. A pointer is a path on its own bullet
 under a heading that starts with `## Load`, such as "load when" a topic comes up.
-Playbooks under `## Load every chat` in `AGENTS.md` are always read.
+Playbooks under `## Load every chat` in `memory/always-load.md` are always read.
 
 ## Saving
 The assistant is told to save on its own, and hooks back this up. Both are
