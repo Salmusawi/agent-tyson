@@ -68,6 +68,10 @@ def resolve(root, pointer):
     return os.path.join(root, pointer)
 
 
+def is_archived(rel):
+    return "archive" in rel.split("/")[:-1]
+
+
 def unmoved_skills(root):
     """Added skills left in .claude/skills, where every chat loads them."""
     installed = os.path.join(root, ".claude", "skills")
@@ -106,7 +110,7 @@ def check(root):
     for rel in files:
         with open(os.path.join(root, rel), encoding="utf-8-sig", errors="replace") as handle:
             lines = handle.read().splitlines()
-        if len(lines) > MAX_LINES:
+        if len(lines) > MAX_LINES and not is_archived(rel):
             problems.append("%s: %d lines (limit %d)" % (rel, len(lines), MAX_LINES))
         if rel.startswith(TEMPLATE_DIR):
             continue
@@ -131,9 +135,8 @@ def check(root):
             reached.add(rel)
             queue.extend(links.get(rel, []))
     for rel in files:
-        parts = rel.split("/")
-        if (parts[0] in REACHABLE_DIRS and rel not in reached
-                and not rel.startswith(TEMPLATE_DIR) and "archive" not in parts[:-1]):
+        if (rel.split("/")[0] in REACHABLE_DIRS and rel not in reached
+                and not rel.startswith(TEMPLATE_DIR) and not is_archived(rel)):
             problems.append("%s: not reachable from AGENTS.md" % rel)
     return sorted(problems)
 

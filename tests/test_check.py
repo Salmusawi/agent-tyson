@@ -27,6 +27,13 @@ class CheckTest(unittest.TestCase):
         self.add("README.md", "x\n" * 61)
         self.assertEqual(self.problems(), ["README.md: 61 lines (limit 60)"])
 
+    def test_archive_files_have_no_line_limit(self):
+        self.add("memory/archive/tasks.md", "x\n" * 61)
+        self.add("playbooks/b/archive/2026/old.md", "x\n" * 61)
+        self.assertEqual(self.problems(), [])
+        self.add("docs/archive.md", "x\n" * 61)
+        self.assertEqual(self.problems(), ["docs/archive.md: 61 lines (limit 60)"])
+
     def test_broken_pointers(self):
         self.add("playbooks/a.md", "## Load when coding\n- playbooks/no.md\n- /etc/hosts\n- ~/no-such-file-x\n")
         self.assertEqual(len(self.problems()), 3)
