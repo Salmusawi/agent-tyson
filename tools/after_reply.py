@@ -16,7 +16,7 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SAVED = ("memory", "playbooks", "skills", "setup", "AGENTS.md", "IDENTITY.md")
+SAVED = ("memory", "playbooks", "skills", ".claude/skills", "setup", "AGENTS.md", "IDENTITY.md")
 BUSY = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply")
 # The public template. Personal memory must never be pushed there.
 TEMPLATE = re.compile(
@@ -119,7 +119,11 @@ def save():
         return "Autosave: skipped because of unresolved merge conflicts."
     changed = [p for p in SAVED if git("status", "--porcelain", "--", p)[1]]
     if changed:
-        if not git("add", "-A", "--", *changed)[0]:
+        # git add fails on a path that is gone from both disk and index, such as
+        # a folder moved with git mv. Its removal is already staged.
+        known = [p for p in changed if os.path.exists(os.path.join(ROOT, p))
+                 or git("ls-files", "--", p)[1]]
+        if known and not git("add", "-A", "--", *known)[0]:
             return "Autosave: git add failed. Changes are still on disk."
         diff = git("diff", "--cached", "--no-color", "--no-ext-diff",
                    "--no-textconv", "--", *changed)[1]

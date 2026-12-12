@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import unittest
 
 from helpers import REPO, make_repo, run, write
@@ -139,6 +140,27 @@ class AfterReplyTest(unittest.TestCase):
             self.assertEqual(self.head(), before)
             self.git("config", "--unset", "core.hooksPath", ok=False)
         self.assertIn("memory/notes.md", self.git("status", "--porcelain").stdout)
+
+    def test_moved_skill_is_saved_with_its_old_copy_removed(self):
+        self.enable()
+        self.assertIsNone(self.hook())  # No .claude/skills folder: no error.
+        for name in ("pdf", "docx"):
+            write(self.root, ".claude/skills/%s/SKILL.md" % name, "skill\n")
+            write(self.root, ".claude/skills/%s/extra.txt" % name, "more\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "Install")
+        os.makedirs(os.path.join(self.root, "skills/docs"))
+        # One moved by hand, one with git mv, which stages the removal.
+        shutil.move(os.path.join(self.root, ".claude/skills/pdf"),
+                    os.path.join(self.root, "skills/docs/pdf"))
+        self.git("mv", ".claude/skills/docx", "skills/docs/docx")
+        self.assertIsNone(self.hook())
+        self.assertEqual(self.git("status", "--porcelain").stdout, "")
+        self.assertEqual(self.head(), self.remote_head())
+        self.assertEqual(self.git("ls-files", ".claude/skills").stdout, "")
+        self.assertEqual(self.git("ls-files", "skills/docs").stdout.split(),
+                         ["skills/docs/docx/SKILL.md", "skills/docs/docx/extra.txt",
+                          "skills/docs/pdf/SKILL.md", "skills/docs/pdf/extra.txt"])
 
     def test_other_hooks_path_does_nothing(self):
         self.enable()

@@ -137,7 +137,7 @@ class PrePushTest(unittest.TestCase):
                      "skills/finance/x/SKILL.md"):
             self.assertTrue(hook.is_personal(name), name)
         for name in ("playbooks/INDEX.md", "playbooks/_template/state.md",
-                     "skills/.gitkeep", "tools/check.py", "docs/memory/a.md"):
+                     "skills/.gitkeep", ".claude/skills/pdf/SKILL.md", "tools/check.py", "docs/memory/a.md"):
             self.assertFalse(hook.is_personal(name), name)
 
     def test_code_only_push_is_allowed(self):
