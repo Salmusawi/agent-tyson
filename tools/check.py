@@ -68,17 +68,13 @@ def resolve(root, pointer):
     return os.path.join(root, pointer)
 
 
-def uncopied_skills(root):
-    """Skills installed in .claude/skills with no copy in a topic folder."""
+def unmoved_skills(root):
+    """Added skills left in .claude/skills, where every chat loads them."""
     installed = os.path.join(root, ".claude", "skills")
-    topics = os.path.join(root, "skills")
     names = sorted(os.listdir(installed)) if os.path.isdir(installed) else []
-    folders = os.listdir(topics) if os.path.isdir(topics) else []
     for name in names:
-        if name in CORE_SKILLS or not os.path.isfile(os.path.join(installed, name, "SKILL.md")):
-            continue
-        if not any(os.path.isfile(os.path.join(topics, t, name, "SKILL.md")) for t in folders):
-            yield ".claude/skills/%s: no copy in skills/<topic>/ (see setup/add-skill.md)" % name
+        if name not in CORE_SKILLS and os.path.isfile(os.path.join(installed, name, "SKILL.md")):
+            yield ".claude/skills/%s: move it to skills/<topic>/ (see setup/add-skill.md)" % name
 
 
 def playbook_problems(root):
@@ -104,7 +100,7 @@ def check(root):
     root = os.path.abspath(root)
     problems = []
     links = {}
-    problems.extend(uncopied_skills(root))
+    problems.extend(unmoved_skills(root))
     problems.extend(playbook_problems(root))
     files = markdown_files(root)
     for rel in files:

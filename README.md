@@ -55,5 +55,5 @@ Check the files with `python3 tools/check.py`.
 - `i-have-adhd` skill: [ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd), also adapted in [almahdi/skills](https://github.com/almahdi/skills)
 - `humanize-writing` skill: from Wikipedia's [Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing)
 
-This project uses the MIT License (`LICENSE`), except the skills in
-`.claude/skills/`. Each of those has its own license, described in its folder.
+This project uses the MIT License (`LICENSE`), except third-party skills in
+`.claude/skills/` and `skills/`. Each of those has its own license, in its folder.
