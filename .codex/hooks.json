@@ -33,6 +33,11 @@
             "type": "command",
             "command": "d=\"$PWD\"; while [ \"$d\" != / ] && [ ! -f \"$d/tools/load_identity.py\" ]; do d=$(dirname \"$d\"); done; if [ -f \"$d/tools/load_identity.py\" ]; then python3 \"$d/tools/load_identity.py\" || true; fi",
             "timeout": 20
+          },
+          {
+            "type": "command",
+            "command": "d=\"$PWD\"; while [ \"$d\" != / ] && [ ! -f \"$d/tools/after_reply.py\" ]; do d=$(dirname \"$d\"); done; if [ -f \"$d/tools/after_reply.py\" ]; then python3 \"$d/tools/after_reply.py\" --pull || true; fi",
+            "timeout": 45
           }
         ]
       }

@@ -25,6 +25,109 @@ class AfterReplyTest(unittest.TestCase):
     def remote_head(self):
         return self.git("--git-dir", self.remote, "rev-parse", "HEAD").stdout
 
+    def other_computer(self):
+        """A second clone of the same remote. Return (folder, git)."""
+        base = os.path.dirname(self.root)
+        other = os.path.join(base, "other")
+        done = run(base, self.env, "git", "clone", "-q", self.remote, other)
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+        def git(*args):
+            done = run(other, self.env, "git", *args)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            return done
+
+        git("config", "user.name", "Test Owner")
+        git("config", "user.email", "test")
+        git("config", "core.hooksPath", ".githooks")
+        git("config", "tyson.autopush", "true")
+        return other, git
+
+    def start_session(self, root):
+        done = run(root, self.env, "python3", "tools/after_reply.py", "--pull")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return json.loads(done.stdout) if done.stdout else None
+
+    def read(self, root, name="memory/notes.md"):
+        with open(os.path.join(root, name), encoding="utf-8") as handle:
+            return handle.read()
+
+    def save_fact(self, root, text, name="memory/notes.md"):
+        write(root, name, text)
+        done = run(root, self.env, "python3", "tools/after_reply.py", stdin="{}")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return json.loads(done.stdout)["systemMessage"] if done.stdout else None
+
+    def test_session_start_gets_the_other_computers_facts(self):
+        self.enable()
+        other, _ = self.other_computer()
+        self.assertIsNone(self.save_fact(self.root, "# Notes\nLikes tea.\n"))
+        self.assertIsNone(self.start_session(other))
+        self.assertEqual(self.read(other), "# Notes\nLikes tea.\n")
+
+    def test_session_start_leaves_a_dirty_or_disabled_clone_alone(self):
+        other, git = self.other_computer()
+        self.enable()
+        self.assertIsNone(self.save_fact(self.root, "new\n"))
+        git("config", "tyson.autopush", "false")
+        self.assertIsNone(self.start_session(other))
+        self.assertEqual(self.read(other), "# Notes\n")
+        git("config", "tyson.autopush", "true")
+        write(other, "untracked.txt", "mine\n")
+        self.assertIsNone(self.start_session(other))
+        self.assertEqual(self.read(other), "# Notes\n")
+
+    def test_session_start_warns_when_it_cannot_pull(self):
+        self.enable()
+        self.git("remote", "set-url", "origin", self.remote + "-missing")
+        self.assertIn("git pull failed", self.start_session(self.root)["systemMessage"])
+
+    def test_rejected_push_rebases_and_succeeds(self):
+        self.enable()
+        other, _ = self.other_computer()
+        self.assertIsNone(self.save_fact(other, "other\n", "skills/a/b.md"))
+        write(self.root, "tools/check.py", self.read(self.root, "tools/check.py")
+              + "# mine\n")
+        self.assertIsNone(self.save_fact(self.root, "# Notes\nmine\n"))
+        self.assertEqual(self.head(), self.remote_head())
+        self.assertEqual(self.read(self.root, "skills/a/b.md"), "other\n")
+        self.assertTrue(self.read(self.root, "tools/check.py").endswith("# mine\n"))
+        self.assertEqual(self.git("stash", "list").stdout, "")
+
+    def test_conflicting_edit_aborts_and_loses_nothing(self):
+        self.enable()
+        other, _ = self.other_computer()
+        self.assertIsNone(self.save_fact(other, "theirs\n"))
+        theirs = self.remote_head()
+        write(self.root, "staged.txt", "staged\n")
+        self.git("add", "staged.txt")
+        self.assertIn("clash", self.save_fact(self.root, "ours\n"))
+        self.assertEqual(self.read(self.root), "ours\n")
+        self.assertEqual(self.git("show", "HEAD:memory/notes.md").stdout, "ours\n")
+        self.assertEqual(self.remote_head(), theirs)
+        status = self.git("status", "--porcelain").stdout
+        self.assertEqual(status, "A  staged.txt\n")
+        self.assertTrue(self.git("symbolic-ref", "-q", "HEAD").stdout)
+        self.assertEqual(self.git("stash", "list").stdout, "")
+
+    def test_uncommitted_change_that_clashes_is_restored(self):
+        self.enable()
+        other, git = self.other_computer()
+        write(other, "tools/check.py", "theirs\n")
+        git("commit", "-qam", "Their tool")
+        git("push", "-q", "origin", "HEAD")
+        write(self.root, "tools/check.py", "ours\n")
+        # The hook runs check.py, so call save() alone.
+        done = run(self.root, self.env, "python3", "-c",
+                   "import sys; sys.path.insert(0, 'tools'); import after_reply; "
+                   "open('memory/notes.md', 'w').write('mine\\n'); "
+                   "print(after_reply.save())")
+        self.assertIn("uncommitted changes clash", done.stdout, done.stderr)
+        self.assertEqual(self.read(self.root, "tools/check.py"), "ours\n")
+        self.assertEqual(self.read(self.root), "mine\n")
+        self.assertEqual(self.git("status", "--porcelain").stdout, " M tools/check.py\n")
+        self.assertEqual(self.git("stash", "list").stdout, "")
+
     def test_does_nothing_without_both_settings(self):
         write(self.root, "memory/notes.md", "# Notes\nnew\n")
         before = self.head()
@@ -171,6 +274,11 @@ class AfterReplyTest(unittest.TestCase):
             self.assertEqual(json.loads(done.stdout)["decision"], "block", done.stderr)
             prompt = hooks["UserPromptSubmit"][0]["hooks"][0]["command"]
             done = run(sub, env, "sh", "-c", prompt)
+            start = hooks["SessionStart"][0]["hooks"][1]
+            self.assertEqual(start["timeout"], 45)
+            self.assertIn("--pull", start["command"])
+            pulled = run(sub, env, "sh", "-c", start["command"])
+            self.assertEqual((pulled.returncode, pulled.stdout), (0, ""), pulled.stderr)
             self.assertEqual(len(done.stdout.splitlines()), 1)
             self.assertIn("Never secrets", done.stdout)
             self.assertIn("playbooks/INDEX.md", done.stdout)

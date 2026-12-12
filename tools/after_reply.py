@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Stop hook for Claude Code and Codex.
+"""Stop and SessionStart hook for Claude Code and Codex.
 
-1. Run check.py. On problems, ask the model to fix them (once per turn).
-2. Commit and push memory and playbook changes, only if this clone has
-   core.hooksPath = .githooks and tyson.autopush = true.
+Stop: run check.py. On problems, ask the model to fix them (once per turn).
+Then commit and push memory and playbook changes. If another computer pushed
+first, rebase on its commits and push again.
+SessionStart (--pull): get the other computer's commits, fast-forward only.
 
-Always exits 0. Output, if any, is one JSON object.
+Git is used only if this clone has core.hooksPath = .githooks and
+tyson.autopush = true. Always exits 0. Output, if any, is one JSON object.
 """
 import json
 import os
@@ -20,6 +22,7 @@ BUSY = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase
 TEMPLATE = re.compile(
     r"(^|[/@.])github\.com(:\d*)?[:/]+salmusawi/agent-tyson(\.git)?/*$", re.I)
 MARKER = re.compile(r"^\+(<{7}|>{7})( |\r?$)", re.M)
+PUSH_FAILED = "Autosave: git push failed. Run `git push origin HEAD` to see why."
 
 
 def git(*args, timeout=30, quiet=False):
@@ -49,14 +52,69 @@ def autosave_enabled():
         os.path.join(ROOT, ".githooks"))
 
 
+def busy():
+    """A merge, rebase or similar is in progress."""
+    return any(os.path.exists(os.path.join(ROOT, git("rev-parse", "--git-path", name)[1]))
+               for name in BUSY)
+
+
+def push():
+    return git("push", "origin", "HEAD", timeout=45, quiet=True)[0]
+
+
+def pull():
+    """Fast-forward a clean branch from origin. Return a warning, or None."""
+    if not autosave_enabled() or not git("symbolic-ref", "-q", "HEAD")[0] or busy():
+        return None
+    ok, changed = git("status", "--porcelain")
+    if not ok or changed:
+        return None
+    branch = git("symbolic-ref", "--short", "HEAD")[1]
+    if not git("rev-parse", "-q", "--verify", "refs/remotes/origin/" + branch)[0]:
+        return None  # Never pushed, so there is nothing to get.
+    # The timeout stays inside the hook's 45 seconds.
+    if not git("pull", "--ff-only", "--no-rebase", "origin", branch,
+               timeout=30, quiet=True)[0]:
+        return ("Autosave: git pull failed, so memory may be out of date. "
+                "Run `git pull --ff-only origin %s` to see why." % branch)
+    return None
+
+
+def rebase_and_push(branch):
+    """After a failed push, move our commits onto origin's. Return a warning, or None."""
+    upstream = "refs/remotes/origin/" + branch
+    if not git("fetch", "origin", timeout=30, quiet=True)[0]:
+        return PUSH_FAILED
+    ok, behind = git("rev-list", "--count", "HEAD.." + upstream)
+    if not ok or behind == "0":
+        return PUSH_FAILED  # Not rejected for being behind.
+    before = git("rev-parse", "HEAD")[1]
+    stash = git("rev-parse", "-q", "--verify", "refs/stash")[1]
+    # --rebase-merges keeps merge commits and the fixes made in them.
+    if not git("rebase", "--autostash", "--rebase-merges", upstream, quiet=True)[0]:
+        git("rebase", "--abort", quiet=True)
+        if busy():
+            return "Autosave: not pushed. A rebase is unfinished: run `git rebase --abort`."
+        return ("Autosave: not pushed. Your changes clash with newer ones on origin. "
+                "Your files are unchanged. Run `git pull --rebase` to resolve this.")
+    if git("ls-files", "-u")[1]:
+        # The rebase worked but uncommitted changes did not fit back on top.
+        # Git kept them in a new stash, so it is safe to go back and restore them.
+        kept = git("rev-parse", "-q", "--verify", "refs/stash")[1]
+        if (kept and kept != stash and git("reset", "-q", "--hard", before)[0]
+                and (git("stash", "pop", "-q", "--index")[0]
+                     or git("stash", "pop", "-q")[0])):
+            return ("Autosave: not pushed. Your uncommitted changes clash with newer "
+                    "ones on origin. Your files are unchanged.")
+        return ("Autosave: not pushed. Resolve the conflicts. Your uncommitted "
+                "changes are also in `git stash list`.")
+    return None if push() else PUSH_FAILED
+
+
 def save():
     """Commit and push. Return a warning, or None."""
-    if not autosave_enabled() or not git("symbolic-ref", "-q", "HEAD")[0]:
+    if not autosave_enabled() or not git("symbolic-ref", "-q", "HEAD")[0] or busy():
         return None
-    for name in BUSY:
-        path = git("rev-parse", "--git-path", name)[1]
-        if os.path.exists(os.path.join(ROOT, path)):
-            return None
     if git("ls-files", "-u")[1]:
         return "Autosave: skipped because of unresolved merge conflicts."
     changed = [p for p in SAVED if git("status", "--porcelain", "--", p)[1]]
@@ -78,9 +136,7 @@ def save():
     if any(TEMPLATE.search(url) for url in urls.splitlines()):
         return ("Autosave: not pushed. origin is the public template. "
                 "Set origin to your own private repository.")
-    if not git("push", "origin", "HEAD", timeout=45, quiet=True)[0]:
-        return "Autosave: git push failed. Run `git push origin HEAD` to see why."
-    return None
+    return None if push() else rebase_and_push(branch)
 
 
 def run(event):
@@ -102,11 +158,15 @@ def run(event):
 
 def main():
     try:
-        try:
-            event = json.load(sys.stdin)
-        except ValueError:
-            event = {}
-        result = run(event if isinstance(event, dict) else {})
+        if "--pull" in sys.argv[1:]:
+            warning = pull()
+            result = {"systemMessage": warning} if warning else None
+        else:
+            try:
+                event = json.load(sys.stdin)
+            except ValueError:
+                event = {}
+            result = run(event if isinstance(event, dict) else {})
         if result:
             print(json.dumps(result))
     except Exception as error:  # A hook must never break the session.
