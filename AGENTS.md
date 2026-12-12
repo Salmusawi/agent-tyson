@@ -28,7 +28,6 @@ At the start of each chat, read it and every file it lists, once, and follow the
 
 ## Saving
 Save these without being asked, then say what you saved in one line:
-
 - Tasks and deadlines: `memory/tasks.md`
 - Facts about the user: `memory/profile.md`
 - Stopping points: the playbook's `state.md`
@@ -48,6 +47,9 @@ Never store passwords, keys, or card or bank account numbers.
 
 ## Load when writing or changing an identity
 - setup/write-identity.md
+
+## Load when updating from the template
+- setup/update.md
 
 ## Load when you need facts about the user
 - memory/profile.md
