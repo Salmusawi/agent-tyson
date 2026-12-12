@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Refuse to push personal files anywhere that may be public.
 
-Personal files are memory/, your own playbooks and your added skills. A push
+Personal files are memory/, your own playbooks and your added skills.
+The template maintainer may push to the template (see setup/update.md). A push
 that changes them may go only to a local folder or a private GitHub repository.
 Anything this hook cannot verify is refused.
 """
@@ -19,6 +20,11 @@ GITHUB = [re.compile(pattern, re.I | re.A) for pattern in (
     r"https://(?:[^/@\\?#\s]*@)?github\.com(?::443)?" + REPO,
     r"ssh://(?:[A-Za-z0-9._-]+@)?github\.com(?::22)?" + REPO,
     r"(?:[A-Za-z0-9._-]+@)?github\.com:/*" + REPO[1:])]
+
+TEMPLATE = "salmusawi/agent-tyson"  # The public template, lower case.
+# Same two names as CORE_SKILLS in tools/check.py. Other skills in
+# .claude/skills/ were added by the user.
+CORE_SKILLS = ("i-have-adhd", "humanize-writing")
 
 
 def git(args, stdin=""):
@@ -44,13 +50,33 @@ def is_local(url):
     return ":" not in url.split("/")[0]  # host:path means SSH.
 
 
+def github_repo(url):
+    """Return (owner, repo) for a strict github.com URL, else None."""
+    found = next(filter(None, (p.fullmatch(url) for p in GITHUB)), None)
+    return found.groups() if found else None
+
+
+def is_template_push(url):
+    """True only for the template maintainer: local flag and the template URL."""
+    try:  # --local: a global setting must not count.
+        flag = subprocess.run(
+            ["git", "config", "--local", "--bool", "tyson.template"], timeout=30,
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL).stdout.decode("utf-8").strip()
+    except (OSError, subprocess.SubprocessError):
+        return False
+    repo = github_repo(url)
+    return flag == "true" and bool(repo) and \
+        "/".join(repo).lower() == TEMPLATE
+
+
 def why_not_private(url):
     """Return None for a private GitHub repository, else the reason to refuse."""
-    found = next(filter(None, (p.fullmatch(url) for p in GITHUB)), None)
-    if not found or found.group(2) in (".", ".."):
+    found = github_repo(url)
+    if not found or found[1] in (".", ".."):
         return "is not a local folder or a github.com repository"
     request = urllib.request.Request(
-        "https://api.github.com/repos/%s/%s" % found.groups(),
+        "https://api.github.com/repos/%s/%s" % found,
         headers={"User-Agent": "pre-push-hook"})
     try:
         with urllib.request.urlopen(request, timeout=10) as response:
@@ -87,6 +113,8 @@ def is_personal(path):
     parts = path.lower().split("/")
     if parts[0] == "memory":
         return True
+    if len(parts) >= 4 and parts[:2] == [".claude", "skills"]:
+        return parts[2] not in CORE_SKILLS
     if len(parts) < 3:
         return False
     return parts[0] == "skills" or (parts[0] == "playbooks" and parts[1] != "_template")
@@ -113,7 +141,7 @@ def personal_files(url, refs):
 def main(argv):
     url = argv[2]
     refs = [line.split() for line in sys.stdin.read().splitlines()]
-    if is_local(url):
+    if is_local(url) or is_template_push(url):
         return 0
     reason = why_not_private(url)
     if reason is None:

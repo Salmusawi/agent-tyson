@@ -2,6 +2,8 @@
 
 Updates come from the public template. Your private repo stays `origin`.
 Never push to the template.
+Only the template maintainer runs `git config tyson.template true`. It lets the
+pre-push hook allow pushes to the template repo and nowhere else.
 
 1. Commit your own changes. Git stops the merge if it would overwrite them.
 2. The first time, run

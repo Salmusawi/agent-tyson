@@ -24,6 +24,7 @@ def load_hook():
 
 hook = load_hook()
 PUBLIC = "https://github.com/owner/repo.git"
+TEMPLATE = "https://github.com/Salmusawi/agent-tyson"
 ZERO = "0" * 40
 
 
@@ -134,11 +135,37 @@ class PrePushTest(unittest.TestCase):
 
     def test_which_files_are_personal(self):
         for name in ("memory/a.md", "playbooks/finance/state.md",
-                     "skills/finance/x/SKILL.md"):
+                     "skills/finance/x/SKILL.md", ".claude/skills/pdf/SKILL.md"):
             self.assertTrue(hook.is_personal(name), name)
         for name in ("playbooks/INDEX.md", "playbooks/_template/state.md",
-                     "skills/.gitkeep", ".claude/skills/pdf/SKILL.md", "tools/check.py", "docs/memory/a.md"):
+                     "skills/.gitkeep", ".claude/skills/humanize-writing/SKILL.md",
+                     ".claude/skills/i-have-adhd/a/b.md", "tools/check.py",
+                     "docs/memory/a.md"):
             self.assertFalse(hook.is_personal(name), name)
+
+    def test_template_flag_allows_only_the_template(self):
+        self.commit("memory/notes.md", "new\n")
+        self.git("config", "--local", "tyson.template", "true")
+        for url in (TEMPLATE, "git@github.com:SALMUSAWI/Agent-Tyson.git",
+                    "ssh://git@github.com/salmusawi/agent-tyson/"):
+            self.assertEqual(self.push(url), (0, ""), url)  # No network.
+        self.assert_refused(self.push("https://github.com/owner/repo", answer(False)),
+                            "public GitHub repository")
+        self.assert_refused(self.push("https://github.com/salmusawi/agent-tyson-x"),
+                            "could not be checked")
+
+    def test_template_url_without_flag_is_refused(self):
+        self.commit("memory/notes.md", "new\n")
+        self.assert_refused(self.push(TEMPLATE, answer(False)), "public GitHub repository")
+        self.git("config", "--local", "tyson.template", "false")
+        self.assert_refused(self.push(TEMPLATE, answer(False)), "public GitHub repository")
+
+    def test_global_template_flag_does_not_count(self):
+        self.commit("memory/notes.md", "new\n")
+        config = os.path.join(os.path.dirname(self.root), "global.cfg")
+        write(os.path.dirname(config), "global.cfg", "[tyson]\n\ttemplate = true\n")
+        os.environ["GIT_CONFIG_GLOBAL"] = config
+        self.assert_refused(self.push(TEMPLATE, answer(False)), "public GitHub repository")
 
     def test_code_only_push_is_allowed(self):
         self.commit("tools/new.py")
@@ -156,7 +183,7 @@ class PrePushTest(unittest.TestCase):
         self.commit("tools/new.py")
         self.assert_refused(
             self.push(PUBLIC, answer(False), remote=ZERO, name=PUBLIC),
-            "memory/notes.md")
+            "personal files (2, such as 'memory/always-load.md')")
 
     def test_new_branch_skips_what_the_destination_has(self):
         self.commit("tools/new.py")

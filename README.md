@@ -35,7 +35,7 @@ Playbooks under `## Load every chat` in `memory/always-load.md` are always read.
 The assistant is told to save on its own, and hooks back this up. Both are likely to work, but neither is guaranteed. Check that anything important was saved.
 
 ## Private backup
-Your memory files are personal. **Never push them to a public repository.**
+Your memory files are personal. **Never push them to a public repository.** A pre-push hook blocks personal files from public repos. It needs network access to GitHub to check privacy.
 Make your own **private** repository (not a fork of this one), then run:
 
 ```sh
