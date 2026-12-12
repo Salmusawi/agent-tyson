@@ -1,7 +1,6 @@
 # agent-tyson
 A template folder for a general assistant that you open in Claude Code or Codex.
-It keeps its instructions in short Markdown files called playbooks, one per topic.
-It reads only the ones your request needs. There is no database.
+It keeps its instructions in short Markdown files called playbooks, one per topic. It reads only the ones your request needs. There is no database.
 
 ## Start
 You need Git, Python 3, and Claude Code or Codex.
@@ -28,15 +27,12 @@ Codex users: run `/hooks` and approve the project hooks.
 
 ## Add a playbook
 Say what you want, such as "add a budgeting playbook for my monthly salary".
-The agent researches its identity (system prompt) and puts it in `PLAYBOOK.md`. A hook adds it when your message has a word from `triggers.txt`,
-or starts with the playbook's name and a colon, such as `finance:`.
-Files find each other through pointers. A pointer is a path on its own bullet
-under a heading that starts with `## Load`, such as "load when" a topic comes up.
-Playbooks under `## Load every chat` in `AGENTS.md` are always read.
+The agent researches its identity (system prompt) and puts it in `PLAYBOOK.md`. A hook adds it when your message has a word from `triggers.txt`, or starts with the playbook's name and a colon, such as `finance:`.
+Files find each other through pointers. A pointer is a path on its own bullet under a heading that starts with `## Load`, such as "load when" a topic comes up.
+Playbooks under `## Load every chat` in `memory/always-load.md` are always read.
 
 ## Saving
-The assistant is told to save on its own, and hooks back this up. Both are
-likely to work, but neither is guaranteed. Check that anything important was saved.
+The assistant is told to save on its own, and hooks back this up. Both are likely to work, but neither is guaranteed. Check that anything important was saved.
 
 ## Private backup
 Your memory files are personal. **Never push them to a public repository.**
@@ -48,12 +44,17 @@ git push -u origin HEAD
 git config tyson.autopush true   # optional: push after replies
 ```
 
-Check the files with `python3 tools/check.py`.
+## Get template updates
+```sh
+git remote add template https://github.com/Salmusawi/agent-tyson   # first time only
+git pull --no-rebase template main   # commit your work first
+python3 -m unittest discover -s tests && python3 tools/check.py
+```
+Fix any merge conflicts before the last line. `setup/update.md` says how to keep your own files.
 
 ## Credits and license
 - Idea: [almahdi/agent-ember](https://github.com/almahdi/agent-ember)
 - `i-have-adhd` skill: [ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd), also adapted in [almahdi/skills](https://github.com/almahdi/skills)
 - `humanize-writing` skill: from Wikipedia's [Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing)
 
-This project uses the MIT License (`LICENSE`), except the skills in
-`.claude/skills/`. Each of those has its own license, described in its folder.
+This project uses the MIT License (`LICENSE`), except third-party skills in `.claude/skills/` and `skills/`. Each of those has its own license, in its folder.

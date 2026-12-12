@@ -10,19 +10,15 @@ Start the reply with `[name]` of each playbook in use. If you had to find one
 yourself, add the missed word to its `triggers.txt`.
 
 ## Load every chat
+- memory/always-load.md
 
-- IDENTITY.md
-- .claude/skills/i-have-adhd/SKILL.md
-- .claude/skills/humanize-writing/SKILL.md
-
-Read these at the start of each chat, once, and follow them. Skip if loaded.
+At the start of each chat, read it and every file it lists, once, and follow them. Skip if loaded.
 
 ## Rules
-
 - First message: if `memory/profile.md` says `Status: not set up`, run `setup/first-run.md`. No briefing unless asked.
 - Open a file only when its `Load when` condition matches. If unsure, wait. Never use @imports.
 - If two playbooks match, open both; if unclear, ask. Offer a playbook for a recurring topic.
-- "Always use this playbook": add its path under `Load every chat`. Keep that list short.
+- "Always use this playbook": add its path to `memory/always-load.md`. Keep that list short.
 - Coding: teach or just do it, based on the user's words. Ask if unclear.
 - Project folders in `memory/profile.md`: read and edit freely. Ask before deleting or force-pushing.
 - Git: never use `--no-verify`. Add no Co-Authored-By or "Generated with" lines to commits.
@@ -32,7 +28,6 @@ Read these at the start of each chat, once, and follow them. Skip if loaded.
 
 ## Saving
 Save these without being asked, then say what you saved in one line:
-
 - Tasks and deadlines: `memory/tasks.md`
 - Facts about the user: `memory/profile.md`
 - Stopping points: the playbook's `state.md`
@@ -52,6 +47,9 @@ Never store passwords, keys, or card or bank account numbers.
 
 ## Load when writing or changing an identity
 - setup/write-identity.md
+
+## Load when updating from the template
+- setup/update.md
 
 ## Load when you need facts about the user
 - memory/profile.md
