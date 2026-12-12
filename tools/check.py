@@ -99,6 +99,24 @@ def playbook_problems(root):
             yield rel + "triggers.txt: missing"
 
 
+def profile_problems(root):
+    """A filled-in profile marked `not set up` would repeat the interview."""
+    path = os.path.join(root, "memory", "profile.md")
+    if not os.path.isfile(path):
+        return
+    with open(path, encoding="utf-8-sig", errors="replace") as handle:
+        lines = [line.strip() for line in handle.read().splitlines()]
+    in_section = answered = False
+    for line in lines:
+        if line.startswith("## "):
+            in_section = True
+        elif in_section and line and not line.startswith("#"):
+            answered = True
+    if answered and "Status: not set up" in lines:
+        yield ("memory/profile.md: has answers but says `Status: not set up` "
+               "(see setup/first-run.md)")
+
+
 def check(root):
     """Return a sorted list of `path: problem` strings."""
     root = os.path.abspath(root)
@@ -106,6 +124,7 @@ def check(root):
     links = {}
     problems.extend(unmoved_skills(root))
     problems.extend(playbook_problems(root))
+    problems.extend(profile_problems(root))
     files = markdown_files(root)
     for rel in files:
         with open(os.path.join(root, rel), encoding="utf-8-sig", errors="replace") as handle:

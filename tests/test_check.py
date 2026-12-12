@@ -116,10 +116,23 @@ class CheckTest(unittest.TestCase):
         with open(os.path.join(REPO, "memory/profile.md"), encoding="utf-8") as handle:
             lines = handle.read().splitlines()
         text = "".join(line + "\n" + ("- coding\n" if line.startswith("## ") else "")
-                       for line in lines)
+                       for line in lines if not line.startswith("Status:"))
         self.add("AGENTS.md", "## Load\n- playbooks/a.md\n- memory/profile.md\n")
         self.add("memory/profile.md", text)
         self.assertEqual(self.problems(), [])
+
+    def test_answered_profile_must_not_say_not_set_up(self):
+        self.add("AGENTS.md", "## Load\n- playbooks/a.md\n- memory/profile.md\n")
+        blank = "# Profile\n\nStatus: not set up\n\n## Name and work\n\n## Topics\n"
+        self.add("memory/profile.md", blank)
+        self.assertEqual(self.problems(), [])
+        self.add("memory/profile.md", blank + "\n- coding\n")
+        self.assertEqual(self.problems(), [
+            "memory/profile.md: has answers but says `Status: not set up` "
+            "(see setup/first-run.md)"])
+        for status in ("set up 2026-12-12", "skipped"):
+            self.add("memory/profile.md", blank.replace("not set up", status) + "- coding\n")
+            self.assertEqual(self.problems(), [], status)
 
     def test_exit_codes(self):
         script = os.path.join(REPO, "tools/check.py")
