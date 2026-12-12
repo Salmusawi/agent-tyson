@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""Refuse to push personal files anywhere that may be public.
+
+Personal files are memory/, your own playbooks and your added skills. A push
+that changes them may go only to a local folder or a private GitHub repository.
+Anything this hook cannot verify is refused.
+"""
+import json
+import re
+import subprocess
+import sys
+import tempfile
+import urllib.error
+import urllib.request
+
+# re.A: without it, ignoring case also lets some non-ASCII letters match.
+REPO = r"/([A-Za-z0-9-]+)/([A-Za-z0-9._-]+?)(?:\.git)?/*"
+GITHUB = [re.compile(pattern, re.I | re.A) for pattern in (
+    r"https://(?:[^/@\\?#\s]*@)?github\.com(?::443)?" + REPO,
+    r"ssh://(?:[A-Za-z0-9._-]+@)?github\.com(?::22)?" + REPO,
+    r"(?:[A-Za-z0-9._-]+@)?github\.com:/*" + REPO[1:])]
+
+
+def git(args, stdin=""):
+    """Return git's output. Raise if git fails."""
+    done = subprocess.run(
+        ["git", "--no-replace-objects"] + args, check=True, timeout=30,
+        input=stdin.encode("utf-8"), stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL)
+    return done.stdout.decode("utf-8", "surrogateescape")
+
+
+def is_zero(sha):
+    return not sha.strip("0")
+
+
+def is_local(url):
+    """A folder on this computer, not a server or a remote helper."""
+    if not url or re.match(r"[A-Za-z0-9+.-]+::", url):
+        return False
+    if "://" in url:
+        found = re.match(r"file://([^/]*)/", url, re.I)
+        return bool(found) and found.group(1).lower() in ("", "localhost")
+    return ":" not in url.split("/")[0]  # host:path means SSH.
+
+
+def why_not_private(url):
+    """Return None for a private GitHub repository, else the reason to refuse."""
+    found = next(filter(None, (p.fullmatch(url) for p in GITHUB)), None)
+    if not found or found.group(2) in (".", ".."):
+        return "is not a local folder or a github.com repository"
+    request = urllib.request.Request(
+        "https://api.github.com/repos/%s/%s" % found.groups(),
+        headers={"User-Agent": "pre-push-hook"})
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            private = json.loads(response.read().decode("utf-8"))["private"]
+    except urllib.error.HTTPError as error:
+        # Without a login, GitHub hides private repositories behind 404.
+        if error.code == 404:
+            return None
+        return "could not be checked (GitHub answered %d)" % error.code
+    except Exception as error:
+        return "could not be checked (%s)" % " ".join(str(error).split())
+    if private is True:
+        return None
+    if private is False:
+        return "is a public GitHub repository"
+    return "could not be checked (unexpected answer from GitHub)"
+
+
+def remote_tips(url):
+    """Commits the destination has now. Tracking refs can be out of date."""
+    try:
+        # A file, not a pipe: a stuck ssh child cannot hang us.
+        with tempfile.TemporaryFile() as output:
+            subprocess.run(["git", "ls-remote", "--", url], check=True, timeout=20,
+                           stdin=subprocess.DEVNULL, stdout=output,
+                           stderr=subprocess.DEVNULL)
+            output.seek(0)
+            return [line.split()[0].decode("ascii") for line in output]
+    except (OSError, subprocess.SubprocessError):
+        return []  # Then more commits are checked, never fewer.
+
+
+def is_personal(path):
+    parts = path.lower().split("/")
+    if parts[0] == "memory":
+        return True
+    if len(parts) < 3:
+        return False
+    return parts[0] == "skills" or (parts[0] == "playbooks" and parts[1] != "_template")
+
+
+def personal_files(url, refs):
+    """Personal files changed by the commits the destination does not have."""
+    tips, known = [], remote_tips(url)
+    for local_sha, remote_sha in refs:
+        if not is_zero(local_sha):  # A zero sha deletes the remote ref.
+            # Fails for a tag of a file or folder, which cannot be checked.
+            tips.append(git(["rev-parse", "--verify", local_sha + "^{commit}"]).strip())
+        if not is_zero(remote_sha):
+            known.append(remote_sha)
+    if not tips:
+        return []
+    commits = git(["rev-list", "--ignore-missing", "--stdin"],
+                  "".join(s + "\n" for s in tips + ["^" + k for k in known]))
+    names = git(["diff-tree", "--stdin", "--root", "-m", "-r", "-z", "--name-only",
+                 "--no-renames", "--no-commit-id"], commits)
+    return sorted({name for name in names.split("\0") if is_personal(name)})
+
+
+def main(argv):
+    url = argv[2]
+    refs = [line.split() for line in sys.stdin.read().splitlines()]
+    if is_local(url):
+        return 0
+    reason = why_not_private(url)
+    if reason is None:
+        return 0
+    shown = re.sub(r"//[^/]*@", "//", url)  # Never print a token.
+    try:
+        files = personal_files(url, [(ref[1], ref[3]) for ref in refs])
+    except Exception:
+        sys.stderr.write("pre-push: refused: %r %s, and git could not list the "
+                         "files being pushed.\n" % (shown, reason))
+        return 1
+    if not files:
+        return 0
+    sys.stderr.write("pre-push: refused: %r %s, and this push has personal files "
+                     "(%d, such as %r).\n" % (shown, reason, len(files), files[0]))
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

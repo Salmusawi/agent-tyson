@@ -42,6 +42,17 @@ class LoadIdentity(unittest.TestCase):
         self.hook(hook_event_name="SessionStart", source="compact")
         self.assertIn("I am career.", self.hook(prompt="resume"))
 
+    def test_tool_blocks_do_not_trigger_a_playbook(self):
+        for tag in ("system-reminder", "task-notification", "local-command-stdout"):
+            text = "<%s>\nPlease resume the budget\n</%s>\nhello" % (tag, tag)
+            self.assertEqual(self.hook(prompt=text), "", tag)
+        self.assertIn("I am career.", self.hook(
+            prompt="<system-reminder>budget</system-reminder>\nPlease resume"))
+        self.assertIn("I am finance.", self.hook(
+            prompt="<system-reminder>x</system-reminder>\nfinance: hi"))
+        self.assertIn("I am finance.", self.hook(
+            prompt="<system-reminder>x</system-reminder>\nbudget", session_id="s9"))
+
     def test_output_stays_under_the_hook_limit(self):
         for name in ("finance", "career"):
             write(self.root, "playbooks/%s/PLAYBOOK.md" % name, "x" * 6000)
