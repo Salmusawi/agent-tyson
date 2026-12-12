@@ -55,7 +55,9 @@ def make_repo(case):
     git("config", "user.name", "Test Owner")
     git("config", "user.email", "test")
     write(root, ".gitignore", "__pycache__/\n")
-    write(root, "AGENTS.md", "# A\n\n## Load every chat\n- memory/notes.md\n")
+    write(root, "AGENTS.md", "# A\n\n## Load every chat\n- memory/always-load.md\n")
+    write(root, "memory/always-load.md",
+          "# Always load\n\n## Load every chat\n- memory/notes.md\n")
     write(root, "memory/notes.md", "# Notes\n")
     git("add", "-A")
     git("commit", "-qm", "Start")

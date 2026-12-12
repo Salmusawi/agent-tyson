@@ -32,8 +32,14 @@ def read(*parts):
         return ""
 
 
+# Text the tools add around the user's words.
+INJECTED = re.compile(r"<(system-reminder|task-notification|local-command-[\w-]+)"
+                      r"(?:\s[^>]*)?>.*?</\1\s*>", re.S | re.I)
+
+
 def matches(prompt):
     """Playbooks named by a `name:` prefix first, then by trigger words."""
+    prompt = INJECTED.sub(" ", prompt)
     names = playbooks()
     prefix = re.match(r"\s*([\w-]+):", prompt)
     forced = [n for n in names if prefix and n.lower() == prefix.group(1).lower()]

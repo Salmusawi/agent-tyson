@@ -20,15 +20,19 @@ class SkillFolders(unittest.TestCase):
             os.remove(os.path.join(root, "skills/finance/tax/SKILL.md"))
             self.assertEqual(len(check.check(root)), 1)
 
-    def test_installed_skill_needs_a_topic_copy(self):
+    def test_added_skill_must_leave_claude_skills(self):
         with tempfile.TemporaryDirectory() as root:
             def add(path):
                 os.makedirs(os.path.join(root, path))
                 open(os.path.join(root, path, "SKILL.md"), "w").close()
             add(".claude/skills/i-have-adhd")
+            add(".claude/skills/humanize-writing")
+            self.assertEqual(check.check(root), [])
             add(".claude/skills/budget")
-            self.assertEqual(len(check.check(root)), 1)
-            add("skills/finance/budget")
+            add("skills/finance/budget")  # A copy does not count.
+            self.assertEqual(check.check(root), [
+                ".claude/skills/budget: move it to skills/<topic>/ (see setup/add-skill.md)"])
+            os.remove(os.path.join(root, ".claude/skills/budget/SKILL.md"))
             self.assertEqual(check.check(root), [])
 
 

@@ -48,6 +48,11 @@
             "type": "command",
             "command": "python3 \"$CLAUDE_PROJECT_DIR/tools/load_identity.py\" || true",
             "timeout": 20
+          },
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/tools/after_reply.py\" --pull || true",
+            "timeout": 45
           }
         ]
       }

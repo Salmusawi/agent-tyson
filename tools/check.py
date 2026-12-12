@@ -68,17 +68,17 @@ def resolve(root, pointer):
     return os.path.join(root, pointer)
 
 
-def uncopied_skills(root):
-    """Skills installed in .claude/skills with no copy in a topic folder."""
+def is_archived(rel):
+    return "archive" in rel.split("/")[:-1]
+
+
+def unmoved_skills(root):
+    """Added skills left in .claude/skills, where every chat loads them."""
     installed = os.path.join(root, ".claude", "skills")
-    topics = os.path.join(root, "skills")
     names = sorted(os.listdir(installed)) if os.path.isdir(installed) else []
-    folders = os.listdir(topics) if os.path.isdir(topics) else []
     for name in names:
-        if name in CORE_SKILLS or not os.path.isfile(os.path.join(installed, name, "SKILL.md")):
-            continue
-        if not any(os.path.isfile(os.path.join(topics, t, name, "SKILL.md")) for t in folders):
-            yield ".claude/skills/%s: no copy in skills/<topic>/ (see setup/add-skill.md)" % name
+        if name not in CORE_SKILLS and os.path.isfile(os.path.join(installed, name, "SKILL.md")):
+            yield ".claude/skills/%s: move it to skills/<topic>/ (see setup/add-skill.md)" % name
 
 
 def playbook_problems(root):
@@ -99,18 +99,37 @@ def playbook_problems(root):
             yield rel + "triggers.txt: missing"
 
 
+def profile_problems(root):
+    """A filled-in profile marked `not set up` would repeat the interview."""
+    path = os.path.join(root, "memory", "profile.md")
+    if not os.path.isfile(path):
+        return
+    with open(path, encoding="utf-8-sig", errors="replace") as handle:
+        lines = [line.strip() for line in handle.read().splitlines()]
+    in_section = answered = False
+    for line in lines:
+        if line.startswith("## "):
+            in_section = True
+        elif in_section and line and not line.startswith("#"):
+            answered = True
+    if answered and "Status: not set up" in lines:
+        yield ("memory/profile.md: has answers but says `Status: not set up` "
+               "(see setup/first-run.md)")
+
+
 def check(root):
     """Return a sorted list of `path: problem` strings."""
     root = os.path.abspath(root)
     problems = []
     links = {}
-    problems.extend(uncopied_skills(root))
+    problems.extend(unmoved_skills(root))
     problems.extend(playbook_problems(root))
+    problems.extend(profile_problems(root))
     files = markdown_files(root)
     for rel in files:
         with open(os.path.join(root, rel), encoding="utf-8-sig", errors="replace") as handle:
             lines = handle.read().splitlines()
-        if len(lines) > MAX_LINES:
+        if len(lines) > MAX_LINES and not is_archived(rel):
             problems.append("%s: %d lines (limit %d)" % (rel, len(lines), MAX_LINES))
         if rel.startswith(TEMPLATE_DIR):
             continue
@@ -135,9 +154,8 @@ def check(root):
             reached.add(rel)
             queue.extend(links.get(rel, []))
     for rel in files:
-        parts = rel.split("/")
-        if (parts[0] in REACHABLE_DIRS and rel not in reached
-                and not rel.startswith(TEMPLATE_DIR) and "archive" not in parts[:-1]):
+        if (rel.split("/")[0] in REACHABLE_DIRS and rel not in reached
+                and not rel.startswith(TEMPLATE_DIR) and not is_archived(rel)):
             problems.append("%s: not reachable from AGENTS.md" % rel)
     return sorted(problems)
 
